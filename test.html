@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Camera Auto Capture Test</title>
+<style>
+video, canvas {
+    border: 2px solid #007bff;
+    border-radius: 8px;
+    margin: 10px;
+}
+button {
+    padding: 10px 20px;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+button:hover {
+    background: #0056b3;
+}
+</style>
+</head>
+<body>
+
+<h1>Camera Auto Capture and Predict</h1>
+
+<!-- Show live camera -->
+<video id="video" width="320" height="240" autoplay></video>
+<canvas id="canvas" width="320" height="240" style="display:none;"></canvas>
+
+<br>
+<button id="toggleBtn" onclick="toggleCamera()">Open Camera</button>
+
+<pre id="response">Waiting for prediction...</pre>
+
+<script>
+let stream = null;
+let cameraOpen = false;
+let captureInterval = null;
+
+// Toggle camera open/close
+function toggleCamera() {
+    const video = document.getElementById("video");
+    const btn = document.getElementById("toggleBtn");
+
+    if (!cameraOpen) {
+        // Open camera
+        navigator.mediaDevices.getUserMedia({ video: true })
+          .then(s => {
+              stream = s;
+              video.srcObject = stream;
+              cameraOpen = true;
+              btn.textContent = "Close Camera";
+
+              // Start auto capture every 1 second
+              captureInterval = setInterval(captureAndSend, 1000);
+          })
+          .catch(err => {
+              alert("Camera access denied: " + err);
+          });
+    } else {
+        // Close camera
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+        video.srcObject = null;
+        cameraOpen = false;
+        btn.textContent = "Open Camera";
+
+        // Stop auto capture
+        if (captureInterval) {
+            clearInterval(captureInterval);
+            captureInterval = null;
+        }
+    }
+}
+
+// Capture frame and send to server
+function captureAndSend() {
+    if (!cameraOpen) return;
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    // Draw current frame from video onto canvas
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Convert to base64 image
+    const dataURL = canvas.toDataURL("image/jpeg");
+
+    // Send to Flask server
+    fetch("http://127.0.0.1:5000/predict_image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: dataURL })
+    })
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById("response").textContent = JSON.stringify(data, null, 2);
+    })
+    .catch(err => {
+        document.getElementById("response").textContent = "Error: " + err;
+    });
+}
+</script>
+
+</body>
+</html>
