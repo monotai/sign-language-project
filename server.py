@@ -13,8 +13,19 @@ from flask_cors import CORS
 # -------------------------
 app = Flask(__name__)
 # Allow both localhost and 127.0.0.1 origins (your HTML test page)
-CORS(app, resources={r"/*": {"origins": ["http://127.0.0.1:5500", "http://localhost:5500"]}})
-CORS(app, resources={r"/*": {"origins": ["http://localhost:5173", "http://127.0.0.1:5173"]}})
+from flask_cors import CORS
+
+CORS(app, resources={r"/*": {
+    "origins": [
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:5000",
+        "http://localhost:5000",
+        "http://127.0.0.1:5173",
+        "http://localhost:5173"
+    ]
+}})
+
 
 # -------------------------
 # Config
@@ -95,7 +106,7 @@ def index():
 @app.route('/predict_image', methods=['POST'])
 def predict_image():
     data = request.get_json()
-    image_data = data['image'].split(",")[1]  # remove "data:image/jpeg;base64,"
+    image_data = data['image'].split(",")[1]
     image_bytes = base64.b64decode(image_data)
 
     # Convert to OpenCV image
@@ -109,9 +120,20 @@ def predict_image():
     if results.multi_hand_landmarks:
         hand_landmarks = results.multi_hand_landmarks[0]
         label, conf = predict_hand(hand_landmarks)
-        return {"label": label, "confidence": conf}
+
+        # Collect normalized landmark coordinates
+        landmarks = []
+        for lm in hand_landmarks.landmark:
+            landmarks.append({"x": lm.x, "y": lm.y})
+
+        return {
+            "label": label,
+            "confidence": conf,
+            "landmarks": landmarks
+        }
     else:
         return {"error": "No hand detected"}
+
 
 # -------------------------
 # Run server
